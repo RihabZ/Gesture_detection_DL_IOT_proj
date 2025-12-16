@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Gestes IoT</title>
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script> <!-- Bibliothèque MQTT JS -->
+    <style>
+        body { font-family: Arial, sans-serif; background: #f0f0f0; text-align: center; padding: 20px; }
+        h1 { color: #333; }
+        #messages { list-style: none; padding: 0; max-width: 600px; margin: 20px auto; }
+        li { background: white; margin: 10px; padding: 15px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        #stats { margin: 20px; font-size: 1.2em; }
+        button { padding: 10px 20px; font-size: 1em; margin: 10px; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <h1>Dashboard Gestes Enfants IoT</h1>
+    <p>Dernier geste détecté : <strong id="lastGesture">Aucun</strong> à <span id="lastTime">-</span></p>
+    
+    <div id="stats">
+        Compteur gestes :
+        <span id="countOpenPalm">Open Palm: 0</span> |
+        <span id="countThumbUp">Thumb Up: 0</span> |
+        <span id="countVictory">Victory: 0</span> |
+        <span id="countFist">Closed Fist: 0</span>
+    </div>
+
+    <h2>Historique récent</h2>
+    <ul id="messages"></ul>
+
+    <h2>Envoyer une réaction (ex: sonnerie)</h2>
+    <button onclick="sendCommand('SONNERIE_ON')">Déclencher Sonnerie</button>
+    <button onclick="sendCommand('LUMIERE_ON')">Allumer Lumière</button>
+    <button onclick="sendCommand('PORTE_OUVRIR')">Ouvrir Porte</button>
+
+    <script>
+        // Tes identifiants HiveMQ
+        const BROKER = "44bd337a494044099347cc0234bdde7c.s1.eu.hivemq.cloud";
+        const PORT = 8883; // wss pour web
+        const USERNAME = "hivemq.webclient.1765288213976";
+        const PASSWORD = "vP2l:I8g;q7Ow!0,AKeB";
+        const TOPIC = "gestures/detections";
+        const COMMAND_TOPIC = "device/commands"; // Topic pour envoyer réactions
+
+        // Connexion MQTT Web (wss pour navigateur)
+        const client = mqtt.connect(`wss://${BROKER}:${PORT}/mqtt`, {
+            username: USERNAME,
+            password: PASSWORD
+        });
+
+        const messagesList = document.getElementById('messages');
+        const lastGesture = document.getElementById('lastGesture');
+        const lastTime = document.getElementById('lastTime');
+        let counts = { Open_Palm: 0, Thumb_Up: 0, Victory: 0, Closed_Fist: 0, Other: 0 };
+
+        client.on('connect', () => {
+            console.log('Connecté au broker !');
+            client.subscribe(TOPIC);
+        });
+
+        client.on('message', (topic, message) => {
+            const msg = message.toString();
+            const now = new Date().toLocaleTimeString();
+            const li = document.createElement('li');
+            li.textContent = `${now} - ${msg}`;
+            messagesList.prepend(li); // Nouveau en haut
+
+            // Mise à jour dernier geste
+            const gesture = msg.split(' (')[0];
+            lastGesture.textContent = gesture;
+            lastTime.textContent = now;
+
+            // Compteur
+            if (counts.hasOwnProperty(gesture)) {
+                counts[gesture]++;
+            } else {
+                counts.Other++;
+            }
+            updateCounts();
+        });
+
+        function updateCounts() {
+            document.getElementById('countOpenPalm').textContent = `Open Palm: ${counts.Open_Palm}`;
+            document.getElementById('countThumbUp').textContent = `Thumb Up: ${counts.Thumb_Up}`;
+            document.getElementById('countVictory').textContent = `Victory: ${counts.Victory}`;
+            document.getElementById('countFist').textContent = `Closed Fist: ${counts.Closed_Fist}`;
+        }
+
+        function sendCommand(cmd) {
+            client.publish(COMMAND_TOPIC, cmd);
+            console.log(`Commande envoyée : ${cmd}`);
+            alert(`Commande envoyée : ${cmd}`);
+        }
+    </script>
+</body>
+</html>

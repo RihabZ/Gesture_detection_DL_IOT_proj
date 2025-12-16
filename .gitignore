@@ -1,0 +1,14 @@
+# Environnements virtuels
+venv/
+venv310/
+venv313/
+
+# Python
+__pycache__/
+*.pyc
+
+# Base de données
+*.db
+
+# VS Code
+.vscode/
